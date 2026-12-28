@@ -42,7 +42,7 @@ The device record and build sources are in this repository. For a source build, 
 - Branch: `nx729j/r330`
 - Commit: `8a3deb6d02b809ec329830a1e3bac5663c6e75d0`
 
-The component pins for `Adreno740`, `NativeMetal`, `GopFramebuffer`, `QcomBaseband`, `QcomSdx70Baseband`, and `XnuPrelink` now resolve to public `Celebrative/*` forks from that core commit. Building is optional; the release boot image is the tested installation path.
+The component pins for `Adreno740`, `NativeMetal`, `GopFramebuffer`, `QcomBaseband`, `QcomSdx70Baseband`, and `XnuPrelink` now resolve to public `Celebrative/*` forks from that core commit. The NX729J UEFI/Silicium platform base originated from [`2713385115/UniXNU-nx729j`](https://github.com/2713385115/UniXNU-nx729j) (BSD-2-Clause-Patent); the iOS 27 integration patches and UFS handoff driver are in this repository. Building is optional; the release boot image is the tested installation path.
 
 ## 2. Verify the prepared partition
 

@@ -66,5 +66,6 @@ For a prepared NX729J partition layout, follow [INSTALL.md](INSTALL.md). It cont
 - Firmware volume SHA-256: `41e18e559cae8a13abed74494570fc56af5d3b6e1b3c4c6fc8fb1d5cd7170eb9`
 - Core fork: `https://github.com/Celebrative/UniXNU.git` branch `nx729j/r330`, commit `8a3deb6d02b809ec329830a1e3bac5663c6e75d0`
 - Custom component forks: `Celebrative/Adreno740`, `Celebrative/NativeMetal`, `Celebrative/GopFramebuffer`, `Celebrative/QcomBaseband`, `Celebrative/QcomSdx70Baseband`, `Celebrative/XnuPrelink` (branches `nx729j/r330`)
+- UEFI/Silicium base: the NX729J platform support originated from [`2713385115/UniXNU-nx729j`](https://github.com/2713385115/UniXNU-nx729j) (BSD-2-Clause-Patent). This repository carries the iOS 27 integration patches in `firmware/patches/` and `package/firmware/Nx729jUfsHandoffDxe/`.
 
 Each image is built with the pinned UniXNU, NativeMetal, GopFramebuffer, Adreno740, QcomIris, QcomDwc3, QcomSdx70Baseband and board components from its respective build line.
