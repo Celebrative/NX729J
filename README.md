@@ -6,9 +6,7 @@ Prebuilt boot images are distributed through [Releases](../../releases). The cur
 
 - `r329` — the camera/display/audio/touch/haptics build line
 - `r239` — the cellular/SIM/Mav24 baseband build line
-
-> **Research build — read the safety notes before flashing.** This is an experimental port, not affiliated with Apple, ZTE/Nubia, Qualcomm, or the UniXNU maintainers. Keep a known-working image available for rollback.
-
+  
 ## Current release — r239 and r329
 
 | Asset | Feature line | Size | SHA-256 |
@@ -69,49 +67,9 @@ This is a **boot image update for an existing NX729J UniXNU setup**. It requires
 
 It is **not** a complete installer and must not be flashed on an unprepared or stock Android phone.
 
-## Verify and flash
-
-Verify the download first:
-
-```sh
-shasum -a 256 nx729j-ios27-entry-329.img
-shasum -a 256 nx729j-ios27-entry-239.img
-```
-
-Flash **only `boot_b`** with one of the two images:
-
-```sh
-fastboot devices
-fastboot getvar current-slot
-fastboot flash boot_b nx729j-ios27-entry-329.img
-fastboot set_active b
-fastboot reboot
-```
-
-Replace `nx729j-ios27-entry-329.img` with `nx729j-ios27-entry-239.img` to boot the cellular/SIM line.
-
-Or specify the serial explicitly:
-
-```sh
-fastboot -s <serial> flash boot_b nx729j-ios27-entry-329.img
-fastboot -s <serial> set_active b
-fastboot -s <serial> reboot
-```
-
-### Safety rules
-
-- **Never** flash `boot_a`, `abl_a`, `abl_b`, `userdata`, or `unixnu` with this release.
-- **Never** run `fastboot flashing unlock`, `fastboot erase`, repartition, or a factory reset for this update.
-- Preserve both Chinese ABL slots, Android userdata, slot A Android/recovery, and the existing `unixnu` partition/Data seed.
-- To return to Android, select slot A and boot recovery/Android normally.
-- If a boot fails, return to fastboot and restore your previous known-working `boot_b` image.
-
 ## Build source
 
-Both images target the same NX729J board and iOS profile:
-
 - OS profile: `ios-27.0.1-24A446-iphone16pro` (iPhone17,1 identity, iOS 27.0.1 build 24A446)
-- Build tags: `r329` and `r239`
 - Firmware volume SHA-256: `41e18e559cae8a13abed74494570fc56af5d3b6e1b3c4c6fc8fb1d5cd7170eb9`
 
 Each image is built with the pinned UniXNU, NativeMetal, GopFramebuffer, Adreno740, QcomIris, QcomDwc3, QcomSdx70Baseband and board components from its respective build line.
