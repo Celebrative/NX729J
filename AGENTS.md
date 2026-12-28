@@ -1,5 +1,7 @@
 # Agent instructions
 
+For installing the published iOS 27.0.1 build on a prepared NX729J, read and follow [INSTALL.md](INSTALL.md). It uses `scripts/install-nx729j-ios27-root.py` and flashes only `boot_b`; never repartition or erase protected partitions.
+
 This repository owns RedMagic 8 Pro (NX729J, SM8550) board configuration,
 peripherals, firmware selection, partition layout, power policy, packaging and
 the porting record. Shared SM8550 resources and operations belong to

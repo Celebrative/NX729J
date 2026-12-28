@@ -56,9 +56,15 @@ Prebuilt boot images are distributed through [Releases](../../releases). The cur
 | `nx729j-ios27-entry-329.img` | Camera/display/audio/touch/haptics boot image for **`boot_b` only** (Chinese ABL format, embedded 192 MiB payload, 16 KiB CPU / 4 KiB GPU) |
 | `nx729j-ios27-entry-239.img` | Cellular/SIM/Mav24 boot image for **`boot_b` only** (Chinese ABL format, embedded 192 MiB payload, 16 KiB CPU / 4 KiB GPU) |
 
+## Installation
+
+For a prepared NX729J partition layout, follow [INSTALL.md](INSTALL.md). It contains the exact agent-friendly procedure to extract and write the iOS 27.0.1 root/SystemOS images from the Apple IPSW, then flash r329 or r239 only to `boot_b`.
+
 ## Build source
 
 - OS profile: `ios-27.0.1-24A446-iphone16pro` (iPhone17,1 identity, iOS 27.0.1 build 24A446)
 - Firmware volume SHA-256: `41e18e559cae8a13abed74494570fc56af5d3b6e1b3c4c6fc8fb1d5cd7170eb9`
+- Core fork: `https://github.com/Celebrative/UniXNU.git` branch `nx729j/r330`, commit `8a3deb6d02b809ec329830a1e3bac5663c6e75d0`
+- Custom component forks: `Celebrative/Adreno740`, `Celebrative/NativeMetal`, `Celebrative/GopFramebuffer`, `Celebrative/QcomBaseband`, `Celebrative/QcomSdx70Baseband`, `Celebrative/XnuPrelink` (branches `nx729j/r330`)
 
 Each image is built with the pinned UniXNU, NativeMetal, GopFramebuffer, Adreno740, QcomIris, QcomDwc3, QcomSdx70Baseband and board components from its respective build line.
