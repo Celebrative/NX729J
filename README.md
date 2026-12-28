@@ -56,17 +56,6 @@ Prebuilt boot images are distributed through [Releases](../../releases). The cur
 | `nx729j-ios27-entry-329.img` | Camera/display/audio/touch/haptics boot image for **`boot_b` only** (Chinese ABL format, embedded 192 MiB payload, 16 KiB CPU / 4 KiB GPU) |
 | `nx729j-ios27-entry-239.img` | Cellular/SIM/Mav24 boot image for **`boot_b` only** (Chinese ABL format, embedded 192 MiB payload, 16 KiB CPU / 4 KiB GPU) |
 
-## Requirements
-
-This is a **boot image update for an existing NX729J UniXNU setup**. It requires:
-
-- RedMagic 8 Pro (NX729J) with the Chinese ABL preserved
-- Slot A kept for Android/recovery
-- An existing `unixnu` partition containing the matching iOS 27.0.1 UniXNU data layout
-- A host with Android `fastboot`
-
-It is **not** a complete installer and must not be flashed on an unprepared or stock Android phone.
-
 ## Build source
 
 - OS profile: `ios-27.0.1-24A446-iphone16pro` (iPhone17,1 identity, iOS 27.0.1 build 24A446)
