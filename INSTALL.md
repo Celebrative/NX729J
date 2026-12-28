@@ -8,7 +8,7 @@ This is the reproducible procedure for a **RedMagic 8 Pro (NX729J)** that alread
 
 - RedMagic 8 Pro (NX729J, SM8550) with Chinese ABL preserved.
 - Slot A Android/recovery available; TWRP or an ADB-root shell on slot A with `/dev/block/by-name/unixnu` readable and writable.
-- `unixnu` partition already prepared as an 80 GiB partition with valid existing `SHNGROOT` and `SHNGDATA` headers. The installer checks this and refuses to write if it is missing. If the partition is blank/uninitialized, stop and prepare the UniXNU partition first.
+- `unixnu` partition already prepared with valid existing `SHNGROOT` and `SHNGDATA` headers. The installer checks this and refuses to write if it is missing. If the partition is blank/uninitialized, stop and prepare the UniXNU partition first.
 - Host: macOS with `/usr/bin/aea`, `hdiutil`, Python 3, `adb`, and `fastboot`. For AEA extraction/decryption, install the `ipsw` tool:
   ```sh
   brew install blacktop/tap/ipsw
