@@ -1,0 +1,23 @@
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+index c04efdf..53219dc 100644
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8901,6 +8901,18 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+ 	    "7570.iPadOS_17_Floating-1032w-1376h@2x~ipad.ca/assets/Red Light.HEIC",
+ 	    "/Library/Wallpaper/Collections/iPadOS_17~ipad.wallpaperCollection/Wallpapers/7570.iPadOS_17-1032w-1376h@2x~ipad.wallpaper/"
+ 	    "7570.iPadOS_17_Floating-1032w-1376h@2x~ipad.ca/Red-Light.png", &native_gpu_addon5_stage, &native_gpu_addon5_status);
++	/* iOS 27 (iPhone17,1): configd's InterfaceNamer plugin with short wait timeouts (device script nx729j-runtime-overlays.py).
++	 * Without IONetworkingFamily the stock plugin waits 300 s before publishing Plugin:InterfaceNamer, and Settings blocks on
++	 * that key at launch. The sealed _CodeSignature stays visible below the owner's Info.plist. */
++	static const char ifnamer_source[] = "/private/var/ngpu/ifnamer",
++	    ifnamer_point[] = "/System/Library/SystemConfiguration/InterfaceNamer.bundle";
++	static volatile int ifnamer_stage, ifnamer_status;
++	native_gpu_addon_mount(p, scratch, 0x600, ifnamer_source, sizeof(ifnamer_source),
++	    ifnamer_point, sizeof(ifnamer_point),
++	    "/System/Library/SystemConfiguration/InterfaceNamer.bundle/_CodeSignature",
++	    "/System/Library/SystemConfiguration/InterfaceNamer.bundle/Info.plist",
++	    &ifnamer_stage, &ifnamer_status);
++	printf("ifnamer: overlay mount stage %d status %d\n", ifnamer_stage, ifnamer_status);
+ 	/* iPadOS 27 imports jobs from this precompiled dictionary. The owner
+ 	 * overlay adds its Wi-Fi job while retaining every original entry. */
+ 	static const char wifi_xpc_source[] = "/private/var/ngpu/xpc";

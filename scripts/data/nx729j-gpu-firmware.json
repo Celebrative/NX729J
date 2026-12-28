@@ -1,0 +1,25 @@
+{
+  "board": "NX729J",
+  "origin": "phone vendor_a mounted read-only in TWRP; /firmware",
+  "aliases": "Keys retain original upstream embedding paths; all bytes below are NX vendor inputs. No firmware partition writes.",
+  "files": {
+    "qcom/a740_sqe.fw": {
+      "source": "a740_sqe.fw",
+      "bytes": 74804,
+      "sha256": "2b49a17244c0527a2d9728af2e255d4b26d18111bb595f010f167823ce5c5c1f",
+      "git_blob_sha1": "549ae8701d7373a7b3188566aa6b1b6d28226bb5"
+    },
+    "qcom/gmu_gen70200.bin": {
+      "source": "gmu_gen70200.bin",
+      "bytes": 66844,
+      "sha256": "1a2a419c39046d3141fc5fed5aa7f971de2db40cc7a1d89693c3e26fad64dd98",
+      "git_blob_sha1": "b78e121bd9cdcf023b41aa34f32b2f9d44a16fba"
+    },
+    "qcom/sm8550/sheng/a740_zap.mbn": {
+      "source": "a740_zap.mbn",
+      "bytes": 12088,
+      "sha256": "78f326ade4e3cf7c8fcb8e991f49f39926c7dbe6551b33596763daacdbaa67c0",
+      "git_blob_sha1": "8b3941e71ce5615a98e262e39ea3c8ca161daaf9"
+    }
+  }
+}

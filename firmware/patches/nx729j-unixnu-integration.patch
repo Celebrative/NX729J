@@ -1,0 +1,38 @@
+diff --git a/Platforms/ZTE/nx729jPkg/nx729j.dsc b/Platforms/ZTE/nx729jPkg/nx729j.dsc
+index 3c857dbb..857e46d2 100644
+--- a/Platforms/ZTE/nx729jPkg/nx729j.dsc
++++ b/Platforms/ZTE/nx729jPkg/nx729j.dsc
+@@ -82,3 +82,15 @@
+   # ACPI Tables
+   #
+   nx729j/AcpiTables.inf
++
++# Isolated NX729J diagnostic integration
++[Components]
++  nx729jPkg/Drivers/Nx729jUfsHandoffDxe/Nx729jUfsHandoffDxe.inf
++  UniXNUPkg/Application/UniXNU/UniXNU.inf
++  UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
++  DarwinBootPkg/Driver/DarwinBoot.inf
++  UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
++
++[LibraryClasses]
++  UniXNULib|UniXNUPkg/Library/UniXNULib/UniXNULib.inf
++  FdtLib|MdePkg/Library/BaseFdtLib/BaseFdtLib.inf
+diff --git a/Platforms/ZTE/nx729jPkg/nx729j.fdf b/Platforms/ZTE/nx729jPkg/nx729j.fdf
+index 1cb51c34..30317bf9 100644
+--- a/Platforms/ZTE/nx729jPkg/nx729j.fdf
++++ b/Platforms/ZTE/nx729jPkg/nx729j.fdf
+@@ -105,6 +105,13 @@ READ_LOCK_STATUS   = TRUE
+   #  SECTION UI = "DeviceTreeBlob"
+   #}
+ 
++  # Isolated NX729J diagnostic integration
++  INF nx729jPkg/Drivers/Nx729jUfsHandoffDxe/Nx729jUfsHandoffDxe.inf
++  INF UniXNUPkg/Application/UniXNU/UniXNU.inf
++  INF UniXNUPkg/Driver/UniXNUDxe/UniXNUDxe.inf
++  INF DarwinBootPkg/Driver/DarwinBoot.inf
++  INF UniXNUPkg/Driver/UniXNURamDiskDxe/UniXNURamDiskDxe.inf
++
+   !include QcomPkg/Extra.fdf.inc
+ 
+ [FV.FVMAIN_COMPACT]

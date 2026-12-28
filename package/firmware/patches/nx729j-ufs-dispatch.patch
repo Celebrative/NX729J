@@ -1,0 +1,12 @@
+diff --git a/Platforms/ZTE/nx729jPkg/Include/APRIORI.inc b/Platforms/ZTE/nx729jPkg/Include/APRIORI.inc
+index 041a9423..2ec449bf 100644
+--- a/Platforms/ZTE/nx729jPkg/Include/APRIORI.inc
++++ b/Platforms/ZTE/nx729jPkg/Include/APRIORI.inc
+@@ -43,6 +43,7 @@ APRIORI DXE {
+   INF MdeModulePkg/Universal/Disk/UnicodeCollation/EnglishDxe/EnglishDxe.inf
+ 
+   INF Binaries/nx729j/QcomPkg/Drivers/SdccDxe/SdccDxe.inf
++  INF nx729jPkg/Drivers/Nx729jUfsHandoffDxe/Nx729jUfsHandoffDxe.inf
+   INF Binaries/nx729j/QcomPkg/Drivers/UFSDxe/UFSDxe.inf
+ 
+   INF FatPkg/EnhancedFatDxe/Fat.inf

@@ -1,0 +1,50 @@
+From UniXNU-fuxi's fuxi-vmm-present-proc-filter.patch. Limit the physical
+device sysctl view to the NX729J telephony processes.
+
+diff --git a/bsd/kern/hvg_sysctl.c b/bsd/kern/hvg_sysctl.c
+--- a/bsd/kern/hvg_sysctl.c
++++ b/bsd/kern/hvg_sysctl.c
+@@ -28,3 +28,4 @@
+ 
++#include <sys/proc.h>
+ #include <sys/sysctl.h>
+ #include <libkern/libkern.h>
+@@ -134,3 +135,31 @@ sysctl_get_bootsessionuuid(__unused struct sysctl_oid *oidp,
+ }
+ 
++extern const char *proc_best_name(proc_t);
++/* NX729J: activate the physical telephony view only after the staged
++ * Mav24 archive is complete. Bits 0..5 record actual callers that
++ * received the override. */
++unsigned int nx_cellular_identity;
++unsigned int nx_cellular_identity_hits;
++
++static bool
++nx_cellular_uses_physical_identity(proc_t proc)
++{
++	static const char *const names[] = {
++		"CommCenter", "CommCenterMobileHelper", "CommCenterRootHelper",
++		"abm-helper", "qcom-cellular", "cellularcertd",
++		/* Keep Preferences on its normal view during IconServices startup. */
++	};
++	if (__atomic_load_n(&nx_cellular_identity, __ATOMIC_ACQUIRE) != 1u) {
++		return false;
++	}
++	const char *name = proc_best_name(proc);
++	for (size_t i = 0; name && i < sizeof(names) / sizeof(names[0]); ++i) {
++		if (strcmp(name, names[i]) == 0) {
++			__atomic_fetch_or(&nx_cellular_identity_hits, 1u << i, __ATOMIC_RELAXED);
++			return true;
++		}
++	}
++	return false;
++}
++
+ static int
+@@ -149,3 +178,6 @@ sysctl_vmm_present(__unused struct sysctl_oid *oidp,
+ 	vmm_present = !!vmm_present;
++	if (vmm_present && req && req->p && nx_cellular_uses_physical_identity(req->p)) {
++		vmm_present = 0;
++	}
+ 	return SYSCTL_OUT(req, &vmm_present, sizeof(vmm_present));
+ }

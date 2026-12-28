@@ -1,0 +1,32 @@
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+index f39d756..c04efdf 100644
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -9587,6 +9587,27 @@ load_init_program(proc_t p)
+ 		if (pagani_torch_ios_commit) {
+ 			pagani_torch_ios_commit(native_torch_mediacapture_stage == 5 && native_torch_mediacapture_status == 0);
+ 		}
++		/* NX729J haptics: add IODeviceTree:/product/haptics only when the audio service offers the Actuator device and our
++		 * HAL plug-in is visible; closed-loop only when the haptics preset is visible (haptics server needs it).
++		 * iPhone17,1 iOS 27 ships /Library/Audio/Tunings/D93/Haptics/hapticengineconfig.plist; keep J120 for iPadOS 27.
++		 * The board audio HAL mount patch defines native_gpu_addon4_stage/status; require the actuator-only HAL mount
++		 * to have succeeded so the node is only published when CoreAudio can expose the Actuator device. */
++		extern void nx_haptics_ios_commit(int, int) __attribute__((weak_import));
++		if (nx_haptics_ios_commit) {
++			vnode_t hv = NULL;
++			int hv_tunings = vnode_lookup("/Library/Audio/Tunings/D93/Haptics/hapticengineconfig.plist",
++			    VNODE_LOOKUP_NOFOLLOW, &hv, vfs_context_current()) == 0;
++			if (hv) {
++				vnode_put(hv);
++				hv = NULL;
++			}
++			if (!hv_tunings) {
++				hv_tunings = vnode_lookup("/Library/Audio/Tunings/J120/Haptics/hapticengineconfig.plist",
++				    VNODE_LOOKUP_NOFOLLOW, &hv, vfs_context_current()) == 0;
++				if (hv) vnode_put(hv);
++			}
++			nx_haptics_ios_commit(native_gpu_addon4_stage == 5 && native_gpu_addon4_status == 0, hv_tunings);
++		}
+ 	}
+ #endif
+ #if CONFIG_MEMORYSTATUS

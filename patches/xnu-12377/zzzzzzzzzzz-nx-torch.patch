@@ -1,0 +1,41 @@
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+index c78808a..f39d756 100644
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8391,6 +8391,8 @@ volatile int native_gpu_addon3_stage = 0;
+ volatile int native_gpu_addon3_status = -1;
+ volatile int native_gpu_addon5_stage = 0;
+ volatile int native_gpu_addon5_status = -1;
++volatile int native_torch_mediacapture_stage = 0;
++volatile int native_torch_mediacapture_status = -1;
+ static void
+ native_gpu_addon_mount(proc_t p, user_addr_t scratch, user_addr_t offset, const char *source, size_t source_size,
+     const char *point, size_t point_size, const char *visible, const char *own, volatile int *stage, volatile int *status)
+@@ -8929,6 +8931,13 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+ 		}
+ 		printf("[bluetooth-runtime] library=%d/%d executables=%d/%d\n", bt_lib_stage, bt_lib_status, bt_bin_stage, bt_bin_status);
+ 	}
++	/* NX729J flashlight: the owner-supplied H6ISP.mediacapture over the empty sealed /System/Library/MediaCapture directory.
++	 * The directory itself is the lower entry that must stay visible; H6ISP.mediacapture is the owner's entry (stage 5). */
++	static const char torch_source[] = "/private/var/ngpu/mediacapture", torch_point[] = "/System/Library/MediaCapture";
++	native_gpu_addon_mount(p, scratch, 0x600, torch_source, sizeof(torch_source), torch_point, sizeof(torch_point),
++	    torch_point, "/System/Library/MediaCapture/H6ISP.mediacapture",
++	    &native_torch_mediacapture_stage, &native_torch_mediacapture_status);
++	printf("torch: media capture mount stage %d status %d\n", native_torch_mediacapture_stage, native_torch_mediacapture_status);
+ 	/* AppSync uses owner-signed copies at the original service paths. Mount
+ 	 * the adapter first so a missing library cannot hide a system executable. */
+ 	uint32_t appsync_enabled = 0;
+@@ -9572,6 +9581,13 @@ load_init_program(proc_t p)
+ 		if (policy_error) printf("sheng watchdog launch policy failed: %d (continuing)\n", policy_error);
+ 	}
+ #endif
++	{
++		/* Just before launchd: publish AppleH6CamIn and /product/camera flash only when the driver and overlay are ready. */
++		extern void pagani_torch_ios_commit(int) __attribute__((weak_import));
++		if (pagani_torch_ios_commit) {
++			pagani_torch_ios_commit(native_torch_mediacapture_stage == 5 && native_torch_mediacapture_status == 0);
++		}
++	}
+ #endif
+ #if CONFIG_MEMORYSTATUS
+ 	boot_progress_stage("boot snapshot enter");

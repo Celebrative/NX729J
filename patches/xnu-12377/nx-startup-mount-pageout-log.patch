@@ -1,0 +1,85 @@
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8229,6 +8229,9 @@
+ static int
+ native_owner_cache_prepare(proc_t p, user_addr_t scratch, user_addr_t *envp)
+ {
++	extern void boot_log_checkpoint(const char *);
++	extern void boot_log_startup_result(const char *, int) __attribute__((weak_import));
++	boot_log_checkpoint("SystemOS: prepare entered");
+ #ifndef XNU_OWNER_CACHE_VOLUME_UUID
+ #define XNU_OWNER_CACHE_VOLUME_UUID "7A23BAC7-E86D-4DF4-B181-E6D80F212AE5"
+ #endif
+@@ -8283,6 +8286,7 @@
+ 	strlcpy(native_owner_cache_device_path, device_path, sizeof(native_owner_cache_device_path));
+ 	native_owner_cache_selected_device = selected;
+ 	native_owner_cache_stage = 2;
++	boot_log_checkpoint("SystemOS: device selected");
+ 	/* Exact user-mount payload already qualified against this original APFS. */
+ 	memcpy(mount_data, &spec, sizeof(spec));
+ 	memcpy(mount_data + 8, &mount_flags, sizeof(mount_flags));
+@@ -8294,6 +8298,7 @@
+ 	    (error = copyout(device_path, spec, strlen(device_path) + 1)) != 0 ||
+ 	    (error = copyout(mount_data, request.data, sizeof(mount_data))) != 0) goto done;
+ 	native_owner_cache_stage = 3;
++	boot_log_checkpoint("SystemOS: APFS mount syscall");
+ #if defined(XNU_OWNER_UNION_SYSTEMOS) && XNU_OWNER_UNION_SYSTEMOS
+ 	/* vfs_mountroot() took one vnode_ref(rootvnode) shared by rootvnode and
+ 	 * kernproc->p_fd.fd_cdir; checkdirs() during mount("/") releases both. */
+@@ -8305,12 +8310,15 @@
+ #endif
+ 	error = mount(p, &request, &result);
+ 	native_owner_cache_mount_status = error;
++	if (&boot_log_startup_result) boot_log_startup_result("SystemOS: APFS mount", error);
+ #if defined(XNU_OWNER_UNION_SYSTEMOS) && XNU_OWNER_UNION_SYSTEMOS
+ 	if (error && root_ref_balanced) vnode_rele(original_os_root);
+ #endif
+ 	if (error) goto done;
+ 	native_owner_cache_stage = 4;
++	boot_log_checkpoint("SystemOS: root lookup enter");
+ 	error = vnode_lookup(mountpoint, 0, &mounted_root, vfs_context_current());
++	if (&boot_log_startup_result) boot_log_startup_result("SystemOS: root lookup", error);
+ 	if (error) goto done;
+ 	mount_t cache_mount = vnode_mount(mounted_root);
+ 	device_vnode = vfs_devvp(cache_mount);
+@@ -8329,6 +8337,7 @@
+ #if defined(XNU_OWNER_UNION_SYSTEMOS) && XNU_OWNER_UNION_SYSTEMOS
+ 	cache_authorized = cache_authorized && native_union;
+ #endif
++	if (&boot_log_startup_result) boot_log_startup_result("SystemOS: cache authorized", cache_authorized);
+ 	if (!cache_authorized) { error = EAUTH; goto done; }
+ 	native_owner_cache_stage = 5;
+ #if !defined(XNU_OWNER_UNION_SYSTEMOS) || !XNU_OWNER_UNION_SYSTEMOS
+@@ -8346,6 +8355,7 @@
+ 	if (mounted_root) vnode_put(mounted_root);
+ 	int root_recheck = root_authorized && native_verified_block_root_authorized(root_device);
+ 	native_owner_cache_root_recheck = root_recheck;
++	if (&boot_log_startup_result) boot_log_startup_result("SystemOS: root recheck", root_recheck);
+ 	if (!root_recheck) error = EAUTH;
+ #if defined(XNU_OWNER_BOOT_MANIFEST) && XNU_OWNER_BOOT_MANIFEST
+ 	if (!error && cache_authorized && root_recheck &&
+diff --git a/osfmk/vm/vm_pageout.c b/osfmk/vm/vm_pageout.c
+--- a/osfmk/vm/vm_pageout.c
++++ b/osfmk/vm/vm_pageout.c
+@@ -5747,6 +5747,8 @@
+ void
+ vm_pageout(void)
+ {
++	extern void boot_log_checkpoint(const char *);
++	boot_log_checkpoint("vm_pageout: entered");
+ 	thread_t        self = current_thread();
+ 	thread_t        thread;
+ 	kern_return_t   result;
+@@ -5805,9 +5807,11 @@
+ 	    sizeof(vm_pageout_protect_realtime));
+ 	splx(s);
+ 
++	boot_log_checkpoint("vm_pageout: thread setup complete");
+ 	thread_set_thread_name(current_thread(), "VM_pageout_scan");
+ 
+ 	vm_log_handle = os_log_create("com.apple.xnu", "virtual-memory");
++	boot_log_checkpoint("vm_pageout: log created");
+ 
+ 	/*
+ 	 *	Initialize some paging parameters.

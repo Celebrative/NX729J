@@ -1,0 +1,322 @@
+schema_version = 2
+
+[board]
+name = "nx729j"
+soc = "SM8550"
+description = "RedMagic 8 Pro (NX729J)"
+kit = "sheng"
+soc_source = "sm8550"
+os_profile = "ios-27.0.1-24A446-iphone16pro"
+
+[arch]
+page_size = 4096
+
+[userdata]
+first_lba = 2712360
+last_lba = 38321919
+lba_bytes = 4096
+windows = [
+  { name = "OS", component = "OS" },
+  { name = "SystemOS", component = "Cryptex1,SystemOS", optional = true },
+]
+
+[kernel]
+defconfig = "nx729j_ios27_defconfig"
+config_fragments = ["arch:configs/common.config", "os:configs/ios.config"]
+patch_series = ["arch:patches/xnu/series", "soc:patches/xnu-12377/series", "os:patches/xnu/series", "device:patches/xnu-12377/series"]
+archives = [
+  "apply-nx729j-board-resources.py",
+  "stage-nx729j-root-policies.py scripts/policies/ios-27.0.1-24A446-iphone16pro",
+  "build-corecrypto-14.py",
+  "build-corecrypto-14.py --namespace",
+  "component:ArmDTPlatform",
+  "component:ArmCpu",
+  "build-libpthread-kernel.py",
+  "component:ShengUfs",
+  "component:RamBlock",
+  "fetch-sheng-dts.py",
+  "prepare-nx729j-gpu-firmware.py",
+  "fetch-adreno-inputs.py",
+  "prepare-sheng-gmu.py",
+  "prepare-sheng-gpu-smmu.py",
+  "prepare-sheng-gmu-votes.py",
+  "component:Adreno740",
+  "build-adreno740-kits.py",
+  "stage-nx729j-ios-abi.py",
+  "build-adreno740-accelerator.py",
+  "component:AppleKeyStoreState",
+  "prepare-nx729j-display.py",
+  "build-gop-legacy-display-27.py",
+  "build-fileset-release-reference.py --tree . --lto",
+]
+
+[kernel.embedded_components]
+"ShengHidInput" = "build-gop-legacy-display-27.py"
+"NativeIOA2Audio" = "build-gop-legacy-display-27.py"
+
+[firmware]
+config = "nx729j"
+dsc = "Platforms/ZTE/nx729jPkg/nx729j.dsc"
+fd = "Build/nx729jPkg/{target}_CLANGPDB/FV/SILICIUM_UEFI.fd"
+preflight = ["scripts/apply-nx729j-uefi.py", "scripts/check-nx729j-sec-heap.py", "scripts/check-nx729j-memory-publication.py", "scripts/build-nx729j-dtb.py", "scripts/check-nx729j-ipados27.py"]
+submodules = ["Binaries", "Common/Mu", "Common/Mu_OEM_Sample", "Silicium-ACPI", "Silicon/Silicium/OpensslPkg/Library/OpensslLib/openssl"]
+patches = ["Resources/MuPatches/Gic-Spurious.patch"]
+packages = [
+  "{uefi}", "{uefi}/Platforms/ZTE", "{tree}/package", "{tree}/drivers/DarwinBoot",
+  "{edk2}", "{uefi}/Common/Mu", "{uefi}/Common/Mu_OEM_Sample", "{uefi}/Silicon/Qualcomm",
+  "{uefi}/Silicon/Silicium", "{uefi}/Silicium-ACPI", "{uefi}/Silicium-ACPI/Platforms/ZTE",
+  "{uefi}/Silicium-ACPI/Silicon/Qualcomm",
+]
+
+[firmware.defines]
+ENABLE_SECUREBOOT = "1"
+DEVICE_MODEL = "nx729j"
+MEMORY_PROTECTION = "TRUE"
+SHIP_MODE = "FALSE"
+BUILDID_STRING = "nx729j-research"
+
+[payload]
+volume = "NX729JESP"
+size_mib = 192
+root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
+trust_cache_sha256 = ["dc655bcb2ddfaea214f9ec83659b3fc8d8b658bafac2b5a004fb4179a25c89bf"]
+loader = "firmware"
+title = "nx729j iOS 27.0.1 (iPhone17,1) r330"
+# NX729J 12 GB SKU: the contiguous high DRAM interval is 0x8c0000000..0xb00000000 (9 GiB).
+# This is the ADT dram-base/dram-size hardware interval, distinct from the owned kernel window.
+dram_size = "0x240000000"
+panic_screen = true
+# NX729J iPhone17,1 iOS 27.0.1 (24A446) SystemOS dyld_shared_cache_arm64e.01 fixups.
+# Applied by patches/xnu/native-text-fixup.patch after the signed page passes validation
+# (the same mechanism used by the Xiaomi 13 fuxi 24A446 port, f11809b). The three UIKitCore
+# branches suppress the dictation availability feedback loop that repeatedly refreshes
+# UISystemKeyboardDockController and stalls app main threads. This disables dictation
+# functionality by design; the branch offsets and original bytes were verified against
+# the NX729J iPhone17,1 24A446 SystemOS image (see scripts/check-nx729j-dictation-fixups.py).
+text_fixups = [
+  # UIKitCore -[UIKeyboardInputModeController isDictationLanguageEnabled:] +132
+  # (VA 0x18508e65c, file off 0x4c8e65c): tbnz w23,#0,+0x20 (17010037) -> b +0x20 (08000014),
+  # skipping the recursive write-on-read updateEnabledDictationLanguages:NO broadcast path.
+  "dyld_shared_cache_arm64e.01,4c8e65c,17010037,08000014",
+  # UIKitCore -[UIDictationController init] +76
+  # (VA 0x184b02038, file off 0x4702038): cbz w0,+0x258 (c0120034) -> b +0x258 (96000014),
+  # always taking Apple's existing !isDictationAvailable early return-nil path so no dictation
+  # connection/language monitor is initialized.
+  "dyld_shared_cache_arm64e.01,4702038,c0120034,96000014",
+  # UIKitCore -[UIDictationController postNotificationName:userInfo:] +88
+  # (VA 0x1850191dc, file off 0x4c191dc): tbnz w0,#0,+0x68 (40030037) -> tbnz w0,#0,+0x260 (00130037),
+  # sending UIKeyboardDictationAvailabilityDidChangeNotification to the existing cleanup/return path.
+  "dyld_shared_cache_arm64e.01,4c191dc,40030037,00130037",
+]
+kernel_args = [
+  "-v", "debug=0x14e", "kt_fixed_zones=120", "-no_slto_panic", "use_contiguous_hint=0",
+  "native-source-storage=1", "native-ufs-root=1", "native-ufs-root-partition=unixnu",
+  # Keep both authenticated tables resident as in r52. This avoids rereading
+  # OS.vroot and SystemOS.vroot from UFS during PID 1's manifest publication.
+  "native-vroot-cache=0",
+  "aks=1", "offline-hid-input=1", "offline-hid-home=1", "buttons=1",
+  "log=1", "smp=1", "cpufreq=4", "cpufreq-boost=1",
+  # Keep CPU frequency scaling. Let firmware own DDR votes until NX TCS 2
+  # completion is qualified; this lock also guards the WCD938x rail setup.
+  "cpufreq-mem-bcm=0",
+  "touch=4", "touch-hid=1", "touch-split=1", "adsp=2", "nx-native-audio=1",
+  "nx-panel-hz=120", "wifi=5", "bluetooth=1", "audio=16",
+  "appsync=1", "gpu-dcvs=1", "no-lc=1",
+  "offline-mobile-graphics-load=1", "offline-mobile-graphics-client=1",
+  "offline-legacy-register=1", "offline-legacy-gop=1", "offline-legacy-unit-scale=3",
+  "offline-legacy-pm=1", "offline-legacy-validate=1", "offline-legacy-transfer=1",
+  "offline-legacy-cpu-present=1", "offline-legacy-phase=4", "offline-key-events=1",
+  "gpu-power=9", "gpu-metal=1",
+  # r325: ShengDpu9Backend is linked and registers the verified 4-layer DPU frontend.
+  # dpu9Start receives the live NX panel dimensions (1116x2480) and detects the firmware's
+  # VIG0/VIG1 source split (558); legacy direct-display fallback stays in NativeLegacyDisplay.
+  "fb-gpu=1", "dpu-scanout=2", "dpu9=1", "backlight=1", "fb-bgra=1",
+  "gpu-addon=1",
+  # Match Sheng 24A446. The macOS Edge matrix is not qualified on this profile.
+  "armcpu-spi-ipi=1", "armcpu-self-ipi=1",
+  # The r52 NX firmware predates Sheng's boot guard. Keep its original handoff.
+  # r67: reserve the fixed GMU/GPU kernel buffers before userspace faults memory in,
+  # and enable the persistent startup ring for this diagnostic boot.
+  # r327: direct scanout waits >=8 ms with gpu-dcvs active_floor=1: the desktop-only display-wake mode
+  # suppressed the display fence-wait boost whenever an app (not backboardd) submitted GPU work, and the
+  # unset gpu-dcvs-boost-ms=0 disabled the touch boost (boosts touch=0 all r326 run). Enable both.
+  # r329: restore the vendor-required trailing zero FIFO DWORD for odd-DWORD panel command packets
+  # in Nx729jPanelRefresh.cpp.inc (lost in the fullmerge branch; caused the early nx-oled boot hang).
+  # r328: explicit sheng-cellular=0 is REQUIRED: BootWatchdogPolicy PE_builtin_boot_args defaults
+  # sheng-cellular=3, so omitting it ran the unqualified cellular thread and panicked in
+  # bzero/cellularWindowsMapped (r327 boot failure). Free bytes come from removing log-bluetooth=2 and
+  # the unused log-video/cache-log debug flags.
+  # r330 iOS 26.6.2 consolidation: merge the r239 cellular/SIM board settings and
+  # keep the r325-r330 camera/display/12GB/DPU9/GPU-DCVS line.  Enable cellular
+  # with the r239 bytewise SMEM clear/state-machine fixes in Nx729jCellular.c;
+  # r328's sheng-cellular=0 guard was specific to the older fullmerge snapshot.
+  "uefi-watchdog=0", "build-tag=r330", "nx-gpu-prealloc=1",
+  "gpu-dcvs-display-wake=2", "gpu-dcvs-boost-ms=1000", "sheng-cellular=3",
+  "pmgr=2", "data-persist=2", "log-reserve=18432", "disable-watchdogd=1", "lite=1",
+]
+skip_setup_tool = "scripts/seed-data-skip-setup.py"
+
+[payload.runtime]
+# Upstream builder plus the NX729J-only NativeMetal display glue, flashlight plug-in, container helper,
+# D93 jetsam shadow, AppSync SpringBoard guards and owner launchd job (device script calls the upstream builder).
+tool = "scripts/build-nx729j-runtime.py"
+target = "ios27"
+build = "24A446"
+gpu_backend = "native"
+data_gib = 16
+skip_setup = true
+trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
+wallpapers = []
+wifi_tool = "scripts/build-wifi-userspace.py"
+wifi_target = "ios27"
+wifi_launchd_cache = true
+firmware_tools = ["scripts/stage-video-firmware.py"]
+wifi_bin_prefix = "wifi-bin"
+bluetooth_tool = "scripts/build-bluetooth-userspace.py"
+bluetooth_target = "ios27"
+appsync = true
+apple_auth_compat = true
+overlay_tool = "scripts/nx729j-runtime-overlays.py"
+launchd_job_device_tree = ["com.apple.spaceattributiond"]
+
+[payload.runtime.launchd_job_environment."com.apple.iconservices.iconservicesagent"]
+FORCE_SOFTWARE_RENDERER = "0"
+CI_ENABLE_METAL_GPU = "0"
+
+[payload.runtime.launchd_job_environment."com.apple.cameracaptured"]
+CI_ENABLE_METAL_GPU = "0"
+FORCE_SOFTWARE_RENDERER = "0"
+CI_SKIP_PREWARMING_SDOF_RENDERING = "1"
+
+[payload.runtime.launchd_job_environment."com.apple.backboardd"]
+NATIVE_METAL_DISABLE_CAPTURE_SYNC = "1"
+NATIVE_METAL_SCHEDULED_PRESENT = "1"
+
+[payload.install]
+title = "Install and boot"
+confirm = "ERASE all user data and install again?"
+confirm_titles = ["Erase Data, skip Hello, boot", "Erase Data, show Hello, boot"]
+confirm_args = ["data-reset=1", "data-reset=2"]
+
+[payload.adt]
+chip_id = "207"
+# 8 GiB owned window (0x8c0000000..0xac0000000 with the kernel's 16 KiB offset), matching the
+# hardware-validated 12 GB SM8550 fuxi window inside the 9 GiB high bank. DarwinBoot needs one
+# contiguous UEFI ConventionalMemory run of this size and fails visibly with NO WINDOW otherwise.
+# No owned_memory_excluded_ranges: this iOS profile does not carry the XNU exclusion patch.
+owned_memory_size = "0x200000000"
+root_match_volume_uuid = "C3A4D926-411E-4365-9855-1B66A5CE0263"
+packed_data_ramdisk = true
+persistent_data = true
+unique_chip_id = "required"
+
+[bootimg]
+dtb = "build/nx729j/nx729j.dtb"
+
+[bootimg.image]
+header_version = 0
+
+[device_tree]
+source = "device:dts/nx729j.dts"
+include_dirs = ["soc:dts"]
+
+[components]
+include = [
+  "ArmDTPlatform",
+  "ArmCpu",
+  "XnuPrelink",
+  "DarwinBoot",
+  "ShengPreflight",
+  "ShengUfs",
+  "VerifiedRoot",
+  "RamBlock",
+  "GopFramebuffer",
+  "AppleKeyStoreState",
+  "Adreno740",
+  "NativeMetal",
+  "NativeIOA2Audio",
+  "QcomIris",
+  "QcaBluetooth",
+  "Ath12kWifi",
+  "QcomDwc3",
+  "QcomGeniSpi",
+  "ShengHidInput",
+  "ShengNovatekTouch",
+]
+
+[package]
+unixnu = "../core"
+
+[package.defconfig]
+"ios-27.0.1-24A446-iphone16pro" = "nx729j_ios27_defconfig"
+"ipados-27.0.1-24A446" = "nx729j_ipados27_defconfig"
+
+[adt.defaults.u32]
+"sleep-disabled" = 1
+"vmm-present" = 1
+"kern.maxvnodes" = 78848
+
+[adt.chosen.u32]
+"coachz-baseband" = 1
+"xigua-uim-reprovision" = 1
+"kernel-ctrr-to-be-enabled" = 0
+
+[adt.product.string]
+model = "iPhone17,1"
+artwork-display-gamut = "sRGB"
+
+[adt.product.u32]
+# Stock iOS 27.0.1 D93AP /product/udid-version = 2. MobileGestalt's
+# UniqueDeviceIDData getter uses UniqueChipID + ChipID/ECID for version 2;
+# without this property it defaults to -1 and falls back to IMEI via a
+# synchronous CoreTelephonyClient getMobileEquipmentInfo: XPC round-trip to
+# CommCenter itself, deadlocking the CCXpcServer workloop and freezing
+# Preferences/Cellular Settings.
+"udid-version" = 2
+thin-bezel = 1
+
+[adt.product.audio.u32]
+acoustic-id = 8016
+
+[adt.product.bytes]
+product-id = "a351ffa1679865574bc0d49e674d563e3b996948"
+display-corner-radius = "0000000001000000"
+
+[adt.buttons.string]
+compatible = "buttons"
+device_type = "buttons"
+
+[adt.buttons.strings]
+button-names = ["hold", "voldown", "volup"]
+
+[adt.buttons.u32]
+home-button-type = 2
+function-button-ringerab = 1
+
+[os_overrides."ios-27.0.1-24A446-iphone16pro"]
+remove = ["adt.product.u32.island-notch-location"]
+
+# Mav24 baseband identity and /baseband device-tree node for launchd/CommCenter.
+# The node must exist before launchd selects the cellular CommCenter job.
+[os_overrides."ios-27.0.1-24A446-iphone16pro".adt.product.string]
+baseband-chipset = "mav24"
+
+[os_overrides."ios-27.0.1-24A446-iphone16pro".adt.baseband.string]
+device_type = "baseband"
+compatible = "baseband,n41"
+model = "mav24"
+transport = "pcie"
+baseband-chipset = "mav24"
+
+[os_overrides."ios-27.0.1-24A446-iphone16pro".adt.baseband.u32]
+"chip-id" = 0x002AF0E1
+"baseband-chip-id" = 0x002AF0E1
+class = 3
+"num-sim-slots" = 2
+"default-options" = 4
+imeisv = 17
+
+# Fuxi's empty binary buffers: no ASCII digits or provisioned device identity.
+[os_overrides."ios-27.0.1-24A446-iphone16pro".adt.baseband.bytes]
+"device-imei" = "0000000000000000000000000000000000000000000000000000000000000000"
+"region-sku" = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"

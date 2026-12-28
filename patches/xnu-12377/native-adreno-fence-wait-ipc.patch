@@ -1,0 +1,41 @@
+diff --git a/iokit/Kernel/IOUserClient.cpp b/iokit/Kernel/IOUserClient.cpp
+index f256633..1236f96 100644
+--- a/iokit/Kernel/IOUserClient.cpp
++++ b/iokit/Kernel/IOUserClient.cpp
+@@ -6629,18 +6629,34 @@ is_io_device_tree_entry_exists_with_name(
+ }
+ } /* extern "C" */
+ 
++// The native driver's own lock and retained IOUserClient protect its fence poll.
++// The framework's default read gate must not span that poll: map-memory takes
++// the write side and otherwise queues next-frame preparation behind the GPU.
++extern "C" {volatile uint64_t native_adreno_ipc_wait_stats[2];}
+ IOReturn
+ IOUserClient::callExternalMethod(uint32_t selector, IOExternalMethodArguments * args)
+ {
+ 	IOReturn ret;
+ 
+-	ipcEnter(defaultLocking ? (defaultLockingSingleThreadExternalMethod ? kIPCLockWrite : kIPCLockRead) : kIPCLockNone);
++	// NativeAdrenoABI.h selector 6 is WaitFence; its driver asserts this ABI.
++	// Preserve the framework gate for every other operation and client class.
++	const bool nativeFenceWait = !uc2022 && selector == 6 && native_adreno_connect_granted(this);
++	const int locking = defaultLocking && !nativeFenceWait
++	    ? (defaultLockingSingleThreadExternalMethod ? kIPCLockWrite : kIPCLockRead) : kIPCLockNone;
++	ipcEnter(locking);
++	if (nativeFenceWait) {
++		__atomic_fetch_add(&native_adreno_ipc_wait_stats[0], 1, __ATOMIC_RELAXED);
++		__atomic_fetch_add(&native_adreno_ipc_wait_stats[1], 1, __ATOMIC_RELAXED);
++	}
+ 	if (uc2022) {
+ 		ret = ((IOUserClient2022 *) this)->externalMethod(selector, (IOExternalMethodArgumentsOpaque *) args);
+ 	} else {
+ 		ret = externalMethod(selector, args);
+ 	}
+-	ipcExit(defaultLocking ? (defaultLockingSingleThreadExternalMethod ? kIPCLockWrite : kIPCLockRead) : kIPCLockNone);
++	if (nativeFenceWait) {
++		__atomic_fetch_sub(&native_adreno_ipc_wait_stats[1], 1, __ATOMIC_RELAXED);
++	}
++	ipcExit(locking);
+ 
+ 	return ret;
+ }

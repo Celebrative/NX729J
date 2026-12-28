@@ -1,0 +1,22 @@
+[Defines]
+  INF_VERSION = 0x0001001B
+  BASE_NAME = Nx729jUfsHandoffDxe
+  FILE_GUID = D6798324-BA4A-4882-B1ED-C71012A757EC
+  MODULE_TYPE = DXE_DRIVER
+  VERSION_STRING = 1.0
+  ENTRY_POINT = Nx729jUfsHandoffDxeEntry
+[Sources]
+  Nx729jUfsHandoffDxe.c
+[Packages]
+  MdePkg/MdePkg.dec
+  nx729jPkg/Drivers/Nx729jUfsHandoffDxe/Nx729jUfsHandoff.dec
+[LibraryClasses]
+  BaseLib
+  DebugLib
+  IoLib
+  UefiBootServicesTableLib
+  UefiDriverEntryPoint
+[Guids]
+  gEfiEventExitBootServicesGuid
+[Depex]
+  BEFORE gNx729jFirmwareUfsDxeGuid

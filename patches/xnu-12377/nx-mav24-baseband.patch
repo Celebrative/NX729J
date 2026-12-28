@@ -1,0 +1,254 @@
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -8422,6 +8422,10 @@ native_gpu_addon_mount(proc_t p, user_addr_t scratch, user_addr_t offset, const
+ 	*stage = 2;
+ 	struct mount_args request = {.type = scratch + offset, .path = scratch + offset + 0x20,
+ 	    .flags = MNT_RDONLY | MNT_UNION, .data = scratch + offset + 0x100};
++	/* Never fall through to a prior boot's synthetic preboot inventory. */
++	if (!strcmp(source, "/private/var/ngpu/mav24-stock/Baseband/Mav24")) {
++		request.flags = MNT_RDONLY;
++	}
+ 	int32_t result = 0;
+ 	if ((error = copyout("bindfs", request.type, 7)) || (error = copyout(point, request.path, point_size)) ||
+ 	    (error = copyout(source, request.data, source_size))) {
+@@ -8488,8 +8488,10 @@ native_gpu_addon_inflate(const uint8_t *packed, uint64_t packed_size, uint8_t *d
+ 	stream.zfree = native_gpu_addon_zfree;
+ 	stream.next_in = (Bytef *)(uintptr_t)packed;
+ 	stream.avail_in = (uInt)packed_size;
+-	stream.next_out = data;
+-	stream.avail_out = (uInt)size;
++	uint8_t empty_dummy = 0;
++	/* Mav24 Options.plist is a valid empty file: zlib needs one output byte to return Z_STREAM_END. */
++	stream.next_out = size ? data : &empty_dummy;
++	stream.avail_out = size ? (uInt)size : 1u;
+ 	if (inflateInit(&stream) != Z_OK) {
+ 		return ENOMEM;
+ 	}
+@@ -8876,6 +8878,154 @@ done:
+ 		kfree_data(path, 256);
+ 	}
+ }
++/* NX729J Mav24 Apple baseband firmware (iPhone17,1/iOS 27): the owner runtime addon stages the firmware files under
++ * /private/var/ngpu/mav24-stock/Baseband/Mav24. ABM/BBUpdater read them from the personalized preboot path
++ * /private/preboot/<boot-manifest-hash>/usr/standalone/firmware/Baseband/Mav24 (MSU entry 0 resolved under preboot)
++ * and /usr/local/standalone/firmware/Baseband/Mav24, plus /usr/standalone/firmware/Baseband/Mav24. Expose the folder with
++ * read-only bindfs mounts. Only the standalone firmware parent needs union semantics.
++ * /private/preboot is already union-mounted from /private/var/ngpu/preboot by native_cryptex_os_view, so create the
++ * hashed directory in that source tree before the union mount and mount the folder on the visible preboot path after it.
++ * Never fatal: missing addon files or a refused mount only record stage/status in the boot log. */
++volatile int native_mav24_dirs_status = -1;
++volatile int native_mav24_standalone_stage = 0;
++volatile int native_mav24_standalone_status = -1;
++volatile int native_mav24_preboot_stage = 0;
++volatile int native_mav24_preboot_status = -1;
++volatile int native_mav24_preboot_local_stage = 0;
++volatile int native_mav24_preboot_local_status = -1;
++volatile int native_mav24_dir_counts[8] = {-1, -1, -1, -1, -1, -1, -1, -1};
++volatile int native_mav24_hash_size = 0;
++char native_mav24_hash_text[97] = {0};
++extern bool IOGetBootManifestHash(char *, size_t *);
++
++static int
++native_mav24_baseband_enabled(void)
++{
++	uint32_t mode = 0, legacy = 0;
++	PE_parse_boot_argn("sheng-cellular", &mode, sizeof(mode));
++	PE_parse_boot_argn("sheng-cellular-baseband", &legacy, sizeof(legacy));
++	return (mode & 2u) != 0 || legacy == 1;
++}
++
++static size_t
++native_mav24_boot_hash(char *hash, size_t hash_size)
++{
++	uint8_t raw[48] = {0};
++	size_t raw_size = sizeof(raw), used = 0;
++	if (hash_size < 97 || !IOGetBootManifestHash((char *)raw, &raw_size) || raw_size > sizeof(raw)) {
++		hash[0] = 0;
++		return 0;
++	}
++	for (size_t i = 0; i < raw_size; ++i) {
++		snprintf(hash + 2 * i, 3, "%02X", (unsigned)raw[i]);
++	}
++	used = raw_size * 2;
++	hash[used] = 0;
++	strlcpy(native_mav24_hash_text, hash, sizeof(native_mav24_hash_text));
++	native_mav24_hash_size = (int)used;
++	return used;
++}
++
++static bool
++native_mav24_existing(const char *path)
++{
++	vnode_t vp = NULLVP;
++	if (vnode_lookup(path, 0, &vp, vfs_context_current())) {
++		return false;
++	}
++	vnode_put(vp);
++	return true;
++}
++
++static int
++native_mav24_count(const char *path)
++{
++	char (*names)[64] = kalloc_data(64 * 64, Z_WAITOK);
++	if (!names) {
++		return -ENOMEM;
++	}
++	unsigned count = 0;
++	(void)native_ls_store_names(path, "", names, 64, &count);
++	kfree_data(names, 64 * 64);
++	return (int)count;
++}
++
++static void
++native_mav24_preboot_dirs(proc_t p, user_addr_t scratch)
++{
++	if (!native_mav24_baseband_enabled()) {
++		return;
++	}
++	char hash[97], entry[224];
++	if (!native_mav24_boot_hash(hash, sizeof(hash))) {
++		native_mav24_dirs_status = ENOENT;
++		return;
++	}
++	/* MSUDataAccessor resolves personalized entry 0 ("/usr/standalone/firmware") under
++	 * /private/preboot/<boot-manifest-hash>; keep the /usr/local path as well for other vendors. */
++	snprintf(entry, sizeof(entry), "/private/var/ngpu/preboot/%s/usr/standalone/firmware/Baseband/Mav24/", hash);
++	int error = native_gpu_addon_parents(p, scratch, entry);
++	if (!error) {
++		snprintf(entry, sizeof(entry), "/private/var/ngpu/preboot/%s/usr/local/standalone/firmware/Baseband/Mav24/", hash);
++		error = native_gpu_addon_parents(p, scratch, entry);
++	}
++	native_mav24_dirs_status = error;
++}
++
++static void
++native_mav24_firmware_mounts(proc_t p, user_addr_t scratch)
++{
++	if (!native_mav24_baseband_enabled()) {
++		return;
++	}
++	static const char tree[] = "/private/var/ngpu/mav24-stock";
++	static const char folder[] = "/private/var/ngpu/mav24-stock/Baseband/Mav24";
++	static const char folder_info[] = "/private/var/ngpu/mav24-stock/Baseband/Mav24/Info.plist";
++	static const char standalone_tree[] = "/usr/standalone/firmware";
++	static const char standalone_visible[] = "/usr/standalone/firmware/SmartIOFirmwareT7000.bin";
++	static const char standalone_own[] = "/usr/standalone/firmware/Baseband/Mav24/Info.plist";
++	if (!native_mav24_existing(folder_info)) {
++		native_mav24_standalone_stage = 1;
++		native_mav24_standalone_status = ENOENT;
++		native_mav24_preboot_status = ENOENT;
++		native_mav24_preboot_local_status = ENOENT;
++		printf("[cellular] Mav24 firmware not staged in the owner runtime addon (%s/Info.plist); baseband mounts skipped\n", folder);
++		return;
++	}
++	native_mav24_dir_counts[0] = native_mav24_count(folder);
++	native_gpu_addon_mount(p, scratch, 0x400, tree, sizeof(tree), standalone_tree, sizeof(standalone_tree),
++	    standalone_visible, standalone_own, &native_mav24_standalone_stage, &native_mav24_standalone_status);
++	native_mav24_dir_counts[1] = native_mav24_count("/usr/standalone/firmware/Baseband/Mav24");
++	char hash[97], point[224], own[224];
++	if (native_mav24_boot_hash(hash, sizeof(hash)) && native_mav24_dirs_status == 0) {
++		snprintf(point, sizeof(point), "/private/preboot/%s/usr/standalone/firmware/Baseband/Mav24", hash);
++		snprintf(own, sizeof(own), "%s/Info.plist", point);
++		native_gpu_addon_mount(p, scratch, 0x400, folder, sizeof(folder), point, strlen(point) + 1,
++		    point, own, &native_mav24_preboot_stage, &native_mav24_preboot_status);
++		native_mav24_dir_counts[2] = native_mav24_count(point);
++		snprintf(point, sizeof(point), "/private/preboot/%s/usr/local/standalone/firmware/Baseband/Mav24", hash);
++		snprintf(own, sizeof(own), "%s/Info.plist", point);
++		native_gpu_addon_mount(p, scratch, 0x400, folder, sizeof(folder), point, strlen(point) + 1,
++		    point, own, &native_mav24_preboot_local_stage, &native_mav24_preboot_local_status);
++		native_mav24_dir_counts[3] = native_mav24_count(point);
++	} else if (native_mav24_preboot_status < 0) {
++		native_mav24_preboot_status = native_mav24_dirs_status < 0 ? ENOENT : native_mav24_dirs_status;
++		native_mav24_preboot_local_status = native_mav24_preboot_status;
++	}
++	if (native_mav24_boot_hash(hash, sizeof(hash))) {
++		snprintf(point, sizeof(point), "/private/var/ngpu/preboot/%s/usr/local/standalone/firmware/Baseband/Mav24", hash);
++		native_mav24_dir_counts[4] = native_mav24_count(point);
++		snprintf(point, sizeof(point), "/private/var/ngpu/preboot/%s/usr/standalone/firmware/Baseband/Mav24", hash);
++		native_mav24_dir_counts[5] = native_mav24_count(point);
++	}
++	printf("[cellular] Mav24 firmware mount: standalone=%d/%d preboot=%.96s usr=%d/%d usrlocal=%d/%d counts=%d/%d/%d/%d/%d/%d\n",
++	    native_mav24_standalone_stage, native_mav24_standalone_status, hash[0] ? hash : "(missing)",
++	    native_mav24_preboot_stage, native_mav24_preboot_status,
++	    native_mav24_preboot_local_stage, native_mav24_preboot_local_status,
++	    native_mav24_dir_counts[0], native_mav24_dir_counts[1], native_mav24_dir_counts[2],
++	    native_mav24_dir_counts[3], native_mav24_dir_counts[4], native_mav24_dir_counts[5]);
++}
++
+ static void
+ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+ {
+@@ -9017,7 +9167,9 @@ native_gpu_addon_prepare(proc_t p, user_addr_t scratch)
+ 	    "/System/Library/PrivateFrameworks/SFSymbols.framework/CoreGlyphsPriority.bundle/emoji.face.grinning@3x.png",
+ 	    &nx_coreglyph_stage, &nx_coreglyph_status);
+ 	printf("[coreglyph-runtime] bundle=%d/%d\n", nx_coreglyph_stage, nx_coreglyph_status);
++	native_mav24_preboot_dirs(p, scratch);
+ 	native_cryptex_os_view(p, scratch);
++	native_mav24_firmware_mounts(p, scratch);
+ 	native_gestalt_cache_drop(p, scratch);
+ 	native_ls_store_drop(p, scratch);
+ #if !XNU_TARGET_OS_OSX
+--- a/bsd/miscfs/bindfs/bind_vnops.c
++++ b/bsd/miscfs/bindfs/bind_vnops.c
+@@ -146,6 +146,34 @@ bindfs_getattr(struct vnop_getattr_args * args)
+ 	return error;
+ }
+ 
++/* NX729J: distinguish consumer accesses from the staging agent's own
++ * probes. Keep only fixed file bits, never paths, identities or bytes. */
++extern const char *proc_best_name(proc_t);
++unsigned int nx_mav24_io[4];
++static void
++nx_mav24_access(vnode_t vp, vfs_context_t ctx, const struct componentname *cnp, unsigned event)
++{
++	static const char src[] = "/private/var/ngpu/mav24-stock";
++	static const char *const files[] = {
++		"Info.plist", "sbl1.mbn", "xbl_cfg.elf", "qdsp6sw.mbn", "bbcfg.mbn",
++		"xbl_sc.elf", "restorexbl_sc.elf", "sequencer_ram.elf", "signed_firmware_soc_view.elf",
++		"aop_devcfg.mbn", "cpucp.elf", "qdsp6sw_dtbs.elf", "qupv3fw.elf", "shrm.elf",
++		"restoresbl1.mbn", "xbl_support.elf", "Options.plist", "multi_image.mbn", "apps.mbn"
++	};
++	if (strncmp(vfs_statfs(vnode_mount(vp))->f_mntfromname, src, sizeof(src) - 1)) return;
++	const char *who = proc_best_name(vfs_context_proc(ctx));
++	if (!who || (strncmp(who, "CommCenter", 10) && strcmp(who, "abm-helper"))) return;
++	const char *name = cnp ? cnp->cn_nameptr : vnode_getname(vp);
++	if (!name) return;
++	size_t len = cnp ? (size_t)cnp->cn_namelen : strlen(name);
++	for (unsigned i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
++		if (len != strlen(files[i]) || memcmp(name, files[i], len)) continue;
++		__atomic_fetch_or(&nx_mav24_io[event], 1u << i, __ATOMIC_RELAXED);
++		break;
++	}
++	if (!cnp) vnode_putname(name);
++}
++
+ static int
+ bindfs_open(struct vnop_open_args * args)
+ {
+@@ -159,6 +187,7 @@ bindfs_open(struct vnop_open_args * args)
+ 	error = vnode_getwithref(lvp);
+ 	if (error == 0) {
+ 		error = VNOP_OPEN(lvp, args->a_mode, args->a_context);
++		if (!error) nx_mav24_access(vp, args->a_context, NULL, 2);
+ 		vnode_put(lvp);
+ 	}
+ 
+@@ -241,6 +270,7 @@ notdot:
+ 	}
+ 
+ 	error = VNOP_LOOKUP(ldvp, &lvp, cnp, ap->a_context);
++	nx_mav24_access(dvp, ap->a_context, cnp, error ? 1 : 0);
+ 
+ 	vnode_put(ldvp);
+ 
+@@ -636,7 +666,9 @@ bindfs_read(struct vnop_read_args * ap)
+ 		 * Now ask VM/UBC/VFS to do our bidding
+ 		 */
+ 
++		user_ssize_t before = uio_resid(ap->a_uio);
+ 		error = VNOP_READ(lvp, ap->a_uio, ap->a_ioflag, ap->a_context);
++		if (!error && uio_resid(ap->a_uio) < before) nx_mav24_access(ap->a_vp, ap->a_context, NULL, 3);
+ 		if (error) {
+ 			printf("bindfs: VNOP_READ failed: %d\n", error);
+ 		}

@@ -1,0 +1,21 @@
+diff --git a/bsd/kern/kern_exec.c b/bsd/kern/kern_exec.c
+--- a/bsd/kern/kern_exec.c
++++ b/bsd/kern/kern_exec.c
+@@ -9006,6 +9006,17 @@
+ 	    "/System/Library/Audio/Plug-Ins/HAL/BuiltinAudioPlugin.driver", "/System/Library/Audio/Plug-Ins/HAL/ShengAudio.driver/Info.plist",
+ 	    &native_gpu_addon4_stage, &native_gpu_addon4_status);
+ 	printf("[audio-hal] overlay mount stage %d status %d\n", native_gpu_addon4_stage, native_gpu_addon4_status);
++	/* NX729J iOS 27: the priority keyboard glyph bundle's stock loose-file fallback is slow for every app process.
++	 * Union owner-rendered glyph images and a template catalog over the sealed CoreGlyphsPriority bundle; both stock
++	 * entries stay visible underneath. This is resources only (no executable or trust-cache entry); the boot log
++	 * records the mount stage and status. */
++	static const char coreglyph_source[] = "/private/var/ngpu/coreglyphs", coreglyph_point[] = "/System/Library/PrivateFrameworks/SFSymbols.framework/CoreGlyphsPriority.bundle";
++	volatile int nx_coreglyph_stage = 0, nx_coreglyph_status = -1;
++	native_gpu_addon_mount(p, scratch, 0xa00, coreglyph_source, sizeof(coreglyph_source), coreglyph_point, sizeof(coreglyph_point),
++	    "/System/Library/PrivateFrameworks/SFSymbols.framework/CoreGlyphsPriority.bundle/Info.plist",
++	    "/System/Library/PrivateFrameworks/SFSymbols.framework/CoreGlyphsPriority.bundle/emoji.face.grinning@3x.png",
++	    &nx_coreglyph_stage, &nx_coreglyph_status);
++	printf("[coreglyph-runtime] bundle=%d/%d\n", nx_coreglyph_stage, nx_coreglyph_status);
+ 	native_cryptex_os_view(p, scratch);
+ 	native_gestalt_cache_drop(p, scratch);
+ 	native_ls_store_drop(p, scratch);
