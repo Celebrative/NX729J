@@ -43,11 +43,8 @@ Prebuilt boot images are distributed through [Releases](../../releases). The cur
 
 ### Known limitations
 
-- Fan control and the side fan switch still need hardware qualification.
 - AirDrop/AWDL, ambient light, motion sensors and true HDR10 output are not implemented yet.
-- Bluetooth HCI bring-up works; app-level pairing/reconnect behavior is tracked separately.
-- 5G/NR is intermittent NSA; LTE data is the qualified cellular data path.
-- First boot after flashing may occasionally hang on the OLED panel-configure stage; reflash or retry the same image if that happens.
+- First boot after flashing may occasionally hang on the OLED panel-configure stage; reboot the same image if that happens.
 
 ## Files in the release
 
