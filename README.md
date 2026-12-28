@@ -6,6 +6,13 @@ Prebuilt boot images are distributed through [Releases](../../releases). The cur
 
 > **Research build — read the safety notes before flashing.** This is an experimental port, not affiliated with Apple, ZTE/Nubia, Qualcomm, or the UniXNU maintainers. Keep a known-working image available for rollback.
 
+## Current release — r330
+
+- Image: `nx729j-ios27-entry-330.img` (99,782,656 bytes)
+- SHA-256: `84e09ae21f93832f0c4aa0c118e9e376480eb9bbb48d0bf34cf295459168881d`
+- Combines the r329 camera/display/audio/touch/haptics feature line with the r239 cellular/SIM/Mav24 baseband line.
+- Host build/packaging checks passed. On-device validation of this combined r330 image is pending; use the release notes to report results.
+
 ## Working features
 
 | Feature | Status | Details |
