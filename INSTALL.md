@@ -103,3 +103,19 @@ Safety rules:
 - Never run `fastboot flash boot_a`, `fastboot flash abl_a`, `fastboot flash abl_b`, `fastboot flash userdata`, or erase/repartition commands.
 - Preserve slot A Android/recovery, both ABL slots, Android userdata, and the existing `unixnu` partition.
 - Leave the phone running after flashing while the first boot completes. First boot may take a while; r329 and r239 are separate feature lines and r329 does not include the cellular/Mav24 line, while r239 does not include the r329 camera/display/audio/touch/haptics feature line.
+
+## Prelink unresolved references and device mismatch
+
+`missing` and `stubbed` entries in a XnuPrelink report are not missing files in this repository. XnuPrelink rebinds original Apple kext functions to the native kernel; calls with no native pairing are redirected to `_unixnu_fileset_unmapped` and recorded as `stubbed`. `missing` entries are the remaining closure references allowed by the iOS 27.0.1 profile's `--allow-missing`.
+
+The qualified NX729J iOS 27.0.1 (24A446) baseline is exactly `missing = 2` and `stubbed = 10`. The stubbed set includes:
+
+- `com.apple.filesystems.apfs`: 1 target
+- `com.apple.security.AppleImage4`: 1 target
+- `com.apple.security.Image4`: 4 targets
+
+Those are expected for the qualified NX729J image and remain in the prelink JSON. Our build scripts verify the exact baseline report (`out/nx729j-ios27-r218-build/kernel-prelink.json`); any different unresolved set means the wrong device, kernelcache, component pin, or patch series.
+
+**Z60 Ultra is not an NX729J.** Z60 Ultra is `nx721j` (Pineapple / SM8650), while RedMagic 8 Pro is `nx729j` (SM8550). NX729J boot images, ADT, UEFI, DTS and board files must not be used on `nx721j`; use the separate `SangLuoCN/UniXNU-Nubia-Z60U` port (currently a probe/bring-up tree, not a bootable release).
+
+Installing the published r329/r239 images does not run prelink at all. If a build reports a different count such as five unresolved APFS/Image4 references, stop and verify `board = nx729j`, `soc = SM8550`, `os_profile = ios-27.0.1-24A446-iphone16pro`, the pinned iPhone17,1 24A446 kernelcache, and the published core/component commits.
