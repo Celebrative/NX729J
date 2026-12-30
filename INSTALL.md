@@ -116,6 +116,4 @@ The qualified NX729J iOS 27.0.1 (24A446) baseline is exactly `missing = 2` and `
 
 Those are expected for the qualified NX729J image and remain in the prelink JSON. Our build scripts verify the exact baseline report (`out/nx729j-ios27-r218-build/kernel-prelink.json`); any different unresolved set means the wrong device, kernelcache, component pin, or patch series.
 
-**Z60 Ultra is not an NX729J.** Z60 Ultra is `nx721j` (Pineapple / SM8650), while RedMagic 8 Pro is `nx729j` (SM8550). NX729J boot images, ADT, UEFI, DTS and board files must not be used on `nx721j`; use the separate `SangLuoCN/UniXNU-Nubia-Z60U` port (currently a probe/bring-up tree, not a bootable release).
-
 Installing the published r329/r239 images does not run prelink at all. If a build reports a different count such as five unresolved APFS/Image4 references, stop and verify `board = nx729j`, `soc = SM8550`, `os_profile = ios-27.0.1-24A446-iphone16pro`, the pinned iPhone17,1 24A446 kernelcache, and the published core/component commits.
